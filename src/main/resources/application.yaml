@@ -1,51 +1,78 @@
 spring:
-
   application:
     name: pagamentos-ms
 
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/pagamentos
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/kofood_pagamentos}
+    username: ${DB_USERNAME:kofood}
+    password: ${DB_PASSWORD:kofood}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:10}
+      connection-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 1200000
 
   jpa:
-    show-sql: on
+    open-in-view: false
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
 
   flyway:
-    driver-class-name: org.postgresql.Driver
-    user: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    url: jdbc:postgresql://localhost:5432/pagamentos
-    validate-on-migrate: false
+    enabled: true
     baseline-on-migrate: true
+    validate-on-migrate: true
 
-  rabbitmq:
-    host: localhost
-    port: 5672
-    username: kofood
-    password: kofood
+  cloud:
+    aws:
+      region:
+        static: ${AWS_REGION:us-east-1}
+      endpoint: ${AWS_ENDPOINT_OVERRIDE:http://localhost:4566}
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID:test}
+        secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+      sqs:
+        enabled: false
 
 server:
-  port: 0
-
+  port: ${SERVER_PORT:8083}
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:20}
+    accept-count: 200
 
 eureka:
   client:
+    enabled: ${EUREKA_ENABLED:true}
     serviceUrl:
-      defaultZone: http://localhost:8081/eureka/
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8081/eureka/}
   instance:
-    instance-id: ${spring.application.name}:${random.int}
+    instance-id: ${spring.application.name}:${random.value}
     prefer-ip-address: true
 
-resilience4j:
-  circuitbreaker:
-    instances:
-      updatePayment:
-        slidingWindowSize: 3
-        minimumNumberOfCalls: 2
-        waitDurationInOpenState: 30000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
 
+kofood:
+  idempotency:
+    ttl-hours: ${IDEMPOTENCY_TTL_HOURS:24}
+  messaging:
+    payment-events-topic-arn: ${PAYMENT_EVENTS_TOPIC_ARN:arn:aws:sns:us-east-1:000000000000:kofood-payment-events}
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:500}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    max-retries: ${OUTBOX_MAX_RETRIES:8}
+    base-backoff-seconds: ${OUTBOX_BASE_BACKOFF_SECONDS:2}
+    max-backoff-seconds: ${OUTBOX_MAX_BACKOFF_SECONDS:300}
